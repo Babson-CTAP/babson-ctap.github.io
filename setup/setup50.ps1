@@ -448,12 +448,20 @@ function Connect-GitHub {
     if ($LASTEXITCODE -ne 0) {
         Write-Host ''
         Write-Host '  Your browser will open so you can connect GitHub.' -ForegroundColor Yellow
-        Write-Host '   1. Write down the 8-character code shown below (do NOT press Ctrl+C).' -ForegroundColor Yellow
-        Write-Host '   2. Press Enter, enter the code in the browser, and click Authorize.' -ForegroundColor Yellow
-        Write-Host '   3. If asked any other question here, just press Enter.' -ForegroundColor Yellow
+        Write-Host '   1. The 8-character code shown below is copied for you.' -ForegroundColor Yellow
+        Write-Host '   2. In the browser, press Ctrl+V to paste it (or type it), then click Authorize.' -ForegroundColor Yellow
+        Write-Host '   3. Come back to this window. Setup continues by itself (do NOT press Ctrl+C here).' -ForegroundColor Yellow
         Write-Host ''
-        gh auth login --hostname github.com --web --git-protocol https `
-            -s admin:org -s read:org -s repo -s workflow
+        $loginArgs = @('auth', 'login', '--hostname', 'github.com', '--web', '--git-protocol', 'https',
+                       '-s', 'admin:org', '-s', 'read:org', '-s', 'repo', '-s', 'workflow')
+        # Older gh versions cannot copy the code; students type it instead
+        if ((gh auth login --help 2>&1 | Out-String) -match '--clipboard') { $loginArgs += '--clipboard' }
+        # No questions and no "Press Enter": gh then does not open the browser, so open it here
+        $env:GH_PROMPT_DISABLED = '1'
+        try {
+            Start-Process 'https://github.com/login/device'
+            gh @loginArgs
+        } finally { Remove-Item Env:\GH_PROMPT_DISABLED -ErrorAction SilentlyContinue }
         gh auth status *> $null
         if ($LASTEXITCODE -ne 0) { Stop-Setup 'GitHub login did not complete.' }
     }
